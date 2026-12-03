@@ -1,0 +1,35 @@
+name: NAI Access Bot (24/7)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  group: nai-access-bot
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run bot
+        env:
+          TELEGRAM_BOT_TOKEN_6: ${{ secrets.TELEGRAM_BOT_TOKEN_6 }}
+          NAI_SIGN_SECRET: ${{ secrets.NAI_SIGN_SECRET }}
+          NAI_OWNER_TG_ID: ${{ secrets.NAI_OWNER_TG_ID }}
+          NAI_CODE_TTL_MINUTES: '5'
+        run: ./run.sh
+      - name: Redispatch
+        if: always()
+        run: |
+          sleep 30
+          curl -s -X POST -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/actions/workflows/bot.yml/dispatches \
+            -d '{"ref":"main"}'
