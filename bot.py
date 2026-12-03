@@ -27,13 +27,66 @@ TTL_MIN = int(os.environ.get("NAI_CODE_TTL_MINUTES", "5"))
 API = "https://api.telegram.org/bot" + TOKEN
 
 HELP = (
-    "<b>NAI Access Bot</b>\n\n"
-    "/start - get a fresh access code\n"
-    "/code - same, when the old one expired\n"
-    "/status - how long your last code stays valid\n"
-    "/help - this message\n\n"
-    "The code works for <b>{ttl} minutes</b> and locks to the first phone that uses it."
+    "🛠 <b>NAI ACCESS SYSTEM</b>\n"
+    "━━━━━━━━━━━━━━━━━━\n\n"
+    "🔑 /code — নতুন Access Code নাও\n"
+    "📊 /status — কোডের মেয়াদ দেখো\n"
+    "ℹ️ /help — এই মেসেজ\n\n"
+    "⏳ প্রতিটি কোড <b>{ttl} মিনিট</b> সক্রিয় থাকে,\n"
+    "📱 আর প্রথম যে ফোনে ব্যবহার হবে সেটাতেই লক হয়ে যায়।\n\n"
+    "━━━━━━━━━━━━━━━━━━\n"
+    "💠 <b>Powered by NAI Access System</b>\n"
+    "Developed by <b>Selim SB</b>"
 )
+
+FOOTER = (
+    "━━━━━━━━━━━━━━━━━━\n\n"
+    "💠 <b>Powered by NAI Access System</b>\n"
+    "Developed by <b>Selim SB</b>"
+)
+
+
+def esc(t: str) -> str:
+    return (str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+def display_name(user: dict) -> str:
+    """The requester's own Telegram name, wrapped in the house ornaments."""
+    raw = (user.get("first_name") or "").strip()
+    if not raw:
+        raw = (user.get("username") or "Guest").strip()
+    return f"𖣘 亗 <b>{esc(raw)}</b> 亗 𖣘"
+
+
+def code_card(name: str, code: str, ttl_min: int) -> str:
+    return (
+        "✅ <b>ACCESS VERIFIED SUCCESSFULLY</b>\n\n"
+        f"{name}\n\n"
+        "🎉 অভিনন্দন! তোমার Access Code সফলভাবে জেনারেট হয়েছে।\n\n"
+        "🔐 <b>YOUR ACCESS CODE</b>\n\n"
+        f"<code>{code}</code>\n\n"
+        "━━━━━━━━━━━━━━━━━━\n\n"
+        "📲 <b>HOW TO ACTIVATE</b>\n\n"
+        "1. Termux ওপেন করো।\n"
+        "2. যেখানে Access Code চাওয়া হচ্ছে, সেখানে কোডটি Paste করো।\n"
+        "3. Activation সম্পন্ন হওয়া পর্যন্ত অপেক্ষা করো।\n\n"
+        "⚠️ <b>IMPORTANT SECURITY NOTICE</b>\n\n"
+        f"⏳ Validity: মাত্র <b>{ttl_min} মিনিট</b>।\n"
+        "📱 Device Lock: প্রথম যে ফোনে কোডটি ব্যবহার করা হবে, সেটির সাথেই লক হয়ে যাবে।\n"
+        "🌐 Network Security: অন্য ফোন বা অননুমোদিত নেটওয়ার্কে এই কোড কাজ করবে না।\n"
+        "🔒 Security: তোমার Access Code অন্য কারো সাথে শেয়ার করো না।\n\n"
+        + FOOTER
+    )
+
+
+def status_card(ttl_min: int) -> str:
+    return (
+        "📊 <b>ACCESS STATUS</b>\n\n"
+        f"⏳ প্রতিটি কোড <b>{ttl_min} মিনিট</b> সক্রিয় থাকে।\n"
+        "📱 কোডটি প্রথম যে ফোনে ব্যবহার হবে, সেটাতেই লক হয়ে যায়।\n\n"
+        "নতুন কোড দরকার হলে /code পাঠাও।\n\n"
+        + FOOTER
+    )
 
 
 def b36(n: int) -> str:
@@ -81,16 +134,6 @@ def send(chat_id: int, text: str, extra: dict | None = None):
         api("sendMessage", payload)
 
 
-def code_card(code: str, ttl_min: int) -> str:
-    return (
-        "🔑 <b>Your access code</b>\n\n"
-        f"<code>{code}</code>\n\n"
-        f"⏳ Valid for <b>{ttl_min} minutes</b>.\n"
-        "Paste it where the bot asks for the access code.\n"
-        "It locks to the first phone that uses it."
-    )
-
-
 def handle(update: dict):
     msg = update.get("message") or update.get("edited_message")
     if not msg:
@@ -103,13 +146,13 @@ def handle(update: dict):
     if cmd in ("/start", "/code"):
         code, exp = make_code(uid)
         left = max(0, exp - int(time.time()))
-        send(chat_id, code_card(code, TTL_MIN))
+        who = display_name(msg.get("from", {}))
+        send(chat_id, code_card(who, code, TTL_MIN))
         print(f"[code] tg={uid} exp_in={left}s", flush=True)
         return
 
     if cmd == "/status":
-        send(chat_id, f"Your codes stay valid for <b>{TTL_MIN} minutes</b>. "
-                      "Send /code for a fresh one.")
+        send(chat_id, status_card(TTL_MIN))
         return
 
     if cmd in ("/help", ""):
@@ -124,7 +167,7 @@ def handle(update: dict):
                       f"Owner TG: <code>{OWNER_ID}</code>")
         return
 
-    send(chat_id, "Unknown command. Send /help.")
+    send(chat_id, "❓ অজানা কমান্ড। /help পাঠাও।")
 
 
 def main():
